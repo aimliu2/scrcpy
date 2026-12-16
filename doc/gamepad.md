@@ -6,6 +6,7 @@ Several gamepad input modes are available:
  - `--gamepad=uhid` (or `-G`): simulates physical HID gamepads using the UHID
    kernel module on the device
  - `--gamepad=aoa`: simulates physical HID gamepads using the AOAv2 protocol
+ - `--gamepad=touch`: converts gamepad inputs to touch events (only in this fork)
 
 
 ## Physical gamepad simulation
@@ -56,3 +57,28 @@ as a single misbehaving one. Use UHID if you need multiple gamepads.
 Note: On Windows, it may only work in [OTG mode](otg.md), not while mirroring
 (it is not possible to open a USB device if it is already open by another
 process like the _adb daemon_).
+
+
+## Touch
+
+This mode sends touch events, for games which do not support gamepads. It is
+specific to this fork, and tested only with a PS4 controller on macOS.
+
+```bash
+scrcpy --gamepad=touch
+scrcpy --gamepad=touch --gamepad-pointer-speed=1.5  # from 0.1 to 10, default 1
+```
+
+For now, only the touchpad is used; the buttons and sticks do nothing:
+
+ - slide a finger to move the pointer, without touching the device
+ - press the touchpad to tap
+ - press, hold and slide to drag
+
+The pointer is drawn only in the scrcpy window (it is not recorded), and hides
+after 2 seconds. The gamepad only works while the window has the focus (click
+on it if nothing happens).
+
+The touch is released if the window loses the focus, or if the gamepad
+disconnects or stops responding for 1 second. A warning is printed whenever the
+gamepad sends nothing for half a second.

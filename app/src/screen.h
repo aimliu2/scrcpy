@@ -23,6 +23,7 @@
 #include "trait/frame_sink.h"
 #include "trait/mouse_processor.h"
 #include "util/thread.h"
+#include "util/tick.h"
 
 #ifdef __APPLE__
 # define SC_DISPLAY_FORCE_OPENGL_CORE_PROFILE
@@ -95,6 +96,11 @@ struct sc_screen {
 
     AVFrame *frame;
 
+    // Refresh the gamepad pointer between video frames (--gamepad=touch)
+    SDL_TimerID gamepad_pointer_timer; // 0 if not scheduled
+    bool gamepad_pointer_drawn;
+    sc_tick last_render;
+
     bool paused;
     AVFrame *resume_frame;
 
@@ -123,6 +129,7 @@ struct sc_screen_params {
     struct sc_key_processor *kp;
     struct sc_mouse_processor *mp;
     struct sc_gamepad_processor *gp;
+    struct sc_gamepad_touch *gamepad_touch;
 
     struct sc_mouse_bindings mouse_bindings;
     bool text_input;
@@ -231,5 +238,15 @@ static inline bool
 sc_screen_disable_hwdec(struct sc_screen *screen) {
     return sc_texture_disable_hwdec(&screen->tex);
 }
+
+// convert point from content coordinates (as displayed, in content_size) to
+// frame coordinates
+struct sc_point
+sc_screen_convert_content_to_frame_coords(struct sc_screen *screen, int32_t x,
+                                          int32_t y);
+
+// keep the gamepad pointer up-to-date until it is hidden
+void
+sc_screen_refresh_gamepad_pointer(struct sc_screen *screen);
 
 #endif

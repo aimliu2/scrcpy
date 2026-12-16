@@ -10,6 +10,7 @@
 
 #include "controller.h"
 #include "file_pusher.h"
+#include "gamepad_touch.h"
 #include "options.h"
 #include "trait/gamepad_processor.h"
 #include "trait/key_processor.h"
@@ -23,6 +24,8 @@ struct sc_input_manager {
     struct sc_key_processor *kp;
     struct sc_mouse_processor *mp;
     struct sc_gamepad_processor *gp;
+    struct sc_gamepad_touch *gamepad_touch; // NULL unless --gamepad=touch
+    bool gamepad_focus_hint_shown;
 
     bool camera;
 
@@ -57,6 +60,7 @@ struct sc_input_manager_params {
     struct sc_key_processor *kp;
     struct sc_mouse_processor *mp;
     struct sc_gamepad_processor *gp;
+    struct sc_gamepad_touch *gamepad_touch;
     bool camera;
 
     struct sc_mouse_bindings mouse_bindings;

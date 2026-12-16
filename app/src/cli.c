@@ -93,6 +93,7 @@ enum {
     OPT_NO_MOUSE_HOVER,
     OPT_AUDIO_DUP,
     OPT_GAMEPAD,
+    OPT_GAMEPAD_POINTER_SPEED,
     OPT_NEW_DISPLAY,
     OPT_LIST_APPS,
     OPT_START_APP,
@@ -419,13 +420,25 @@ static const struct sc_option options[] = {
         .longopt = "gamepad",
         .argdesc = "mode",
         .text = "Select how to send gamepad inputs to the device.\n"
-                "Possible values are \"disabled\", \"uhid\" and \"aoa\".\n"
+                "Possible values are \"disabled\", \"uhid\", \"aoa\" and "
+                "\"touch\".\n"
                 "\"disabled\" does not send gamepad inputs to the device.\n"
                 "\"uhid\" simulates physical HID gamepads using the Linux UHID "
                 "kernel module on the device.\n"
                 "\"aoa\" simulates physical gamepads using the AOAv2 protocol."
                 "It may only work over USB.\n"
+                "\"touch\" sends touch events, for games without gamepad "
+                "support: the gamepad touchpad moves a pointer, press it to "
+                "touch the device.\n"
                 "Also see --keyboard and --mouse.",
+    },
+    {
+        .longopt_id = OPT_GAMEPAD_POINTER_SPEED,
+        .longopt = "gamepad-pointer-speed",
+        .argdesc = "value",
+        .text = "Set the speed of the pointer moved by the gamepad touchpad, "
+                "between 0.1 and 10 (only for --gamepad=touch).\n"
+                "Default is 1.",
     },
     {
         .shortopt = 'h',
@@ -2290,8 +2303,29 @@ parse_gamepad(const char *optarg, enum sc_gamepad_input_mode *mode) {
 #endif
     }
 
-    LOGE("Unsupported gamepad: %s (expected disabled, uhid or aoa)", optarg);
+    if (!strcmp(optarg, "touch")) {
+        *mode = SC_GAMEPAD_INPUT_MODE_TOUCH;
+        return true;
+    }
+
+    LOGE("Unsupported gamepad: %s (expected disabled, uhid, aoa or touch)",
+         optarg);
     return false;
+}
+
+static bool
+parse_gamepad_pointer_speed(const char *s, float *speed) {
+    char *endptr;
+    float value = strtof(s, &endptr);
+    // The condition is written so that NaN is rejected
+    if (endptr == s || *endptr || !(value >= 0.1f && value <= 10.f)) {
+        LOGE("Invalid gamepad pointer speed: %s (expected a number between 0.1 "
+             "and 10)", s);
+        return false;
+    }
+
+    *speed = value;
+    return true;
 }
 
 static bool
@@ -2954,6 +2988,12 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
                     return false;
                 }
                 break;
+            case OPT_GAMEPAD_POINTER_SPEED:
+                if (!parse_gamepad_pointer_speed(optarg,
+                                              &opts->gamepad_pointer_speed)) {
+                    return false;
+                }
+                break;
             case OPT_NEW_DISPLAY:
                 opts->new_display = optarg ? optarg : "";
                 break;
@@ -3191,6 +3231,19 @@ validate_args(struct scrcpy_cli_args *args) {
         if (opts->gamepad_input_mode == SC_GAMEPAD_INPUT_MODE_UHID_OR_AOA) {
             opts->gamepad_input_mode = otg ? SC_GAMEPAD_INPUT_MODE_AOA
                                            : SC_GAMEPAD_INPUT_MODE_UHID;
+        }
+    }
+
+    if (opts->gamepad_input_mode == SC_GAMEPAD_INPUT_MODE_TOUCH && !otg) {
+        if (!opts->video_playback) {
+            LOGE("--gamepad=touch requires video playback");
+            return false;
+        }
+        if (!opts->control
+                || opts->video_source != SC_VIDEO_SOURCE_DISPLAY) {
+            LOGE("--gamepad=touch requires to mirror and control the device "
+                 "display");
+            return false;
         }
     }
 

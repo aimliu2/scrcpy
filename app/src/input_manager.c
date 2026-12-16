@@ -28,6 +28,8 @@ sc_input_manager_init(struct sc_input_manager *im,
     im->kp = params->kp;
     im->mp = params->mp;
     im->gp = params->gp;
+    im->gamepad_touch = params->gamepad_touch;
+    im->gamepad_focus_hint_shown = false;
     im->camera = params->camera;
 
     im->mouse_bindings = params->mouse_bindings;
@@ -1034,6 +1036,80 @@ sc_input_manager_process_mouse_wheel(struct sc_input_manager *im,
 }
 
 static void
+enable_gamepad_touchpad(SDL_Gamepad *gamepad) {
+    const char *name = SDL_GetGamepadName(gamepad);
+    if (!name) {
+        name = "unknown";
+    }
+
+    if (!SDL_GetNumGamepadTouchpads(gamepad)) {
+        LOGW("Gamepad without touchpad: %s", name);
+        return;
+    }
+
+    // Over Bluetooth, a PS4 gamepad does not report its touchpad until its
+    // calibration data is read, which SDL does on enabling the sensors.
+    // As a side effect, it reports continuously, so a silence can be detected.
+    if (!SDL_SetGamepadSensorEnabled(gamepad, SDL_SENSOR_GYRO, true)) {
+        LOGW("Could not enable gamepad sensors, the touchpad may not work: %s",
+             SDL_GetError());
+    }
+
+    LOGI("Gamepad touchpad enabled: %s", name);
+}
+
+// Return false if the gamepad must not control the device for now
+static bool
+sc_input_manager_accept_gamepad_touch(struct sc_input_manager *im) {
+    assert(im->gamepad_touch);
+
+    if (im->camera || im->disconnected || !im->screen->window_shown) {
+        return false;
+    }
+
+    bool focused =
+        SDL_GetWindowFlags(im->screen->window) & SDL_WINDOW_INPUT_FOCUS;
+    if (im->screen->paused || !focused) {
+        sc_gamepad_touch_release(im->gamepad_touch);
+        if (!focused && !im->gamepad_focus_hint_shown) {
+            LOGI("Gamepad ignored: click on the scrcpy window to use it");
+            im->gamepad_focus_hint_shown = true;
+        }
+        return false;
+    }
+
+    im->gamepad_focus_hint_shown = false;
+    return true;
+}
+
+static void
+sc_input_manager_process_gamepad_touchpad(struct sc_input_manager *im,
+                                      const SDL_GamepadTouchpadEvent *event) {
+    if (!im->gamepad_touch || !sc_input_manager_accept_gamepad_touch(im)) {
+        return;
+    }
+
+    enum sc_touch_action action;
+    switch (event->type) {
+        case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
+            action = SC_TOUCH_ACTION_DOWN;
+            break;
+        case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
+            action = SC_TOUCH_ACTION_MOVE;
+            break;
+        default:
+            assert(event->type == SDL_EVENT_GAMEPAD_TOUCHPAD_UP);
+            action = SC_TOUCH_ACTION_UP;
+            break;
+    }
+
+    sc_gamepad_touch_process_touchpad(im->gamepad_touch, event->which,
+                                      event->finger, action, event->x,
+                                      event->y);
+    sc_screen_refresh_gamepad_pointer(im->screen);
+}
+
+static void
 sc_input_manager_process_gamepad_device(struct sc_input_manager *im,
                                        const SDL_GamepadDeviceEvent *event) {
     // Handle device added or removed even if paused
@@ -1056,6 +1132,10 @@ sc_input_manager_process_gamepad_device(struct sc_input_manager *im,
             return;
         }
 
+        if (im->gamepad_touch) {
+            enable_gamepad_touchpad(sdl_gamepad);
+        }
+
         struct sc_gamepad_device_event evt = {
             .gamepad_id = SDL_GetJoystickID(joystick),
         };
@@ -1074,6 +1154,10 @@ sc_input_manager_process_gamepad_device(struct sc_input_manager *im,
             .gamepad_id = id,
         };
         im->gp->ops->process_gamepad_removed(im->gp, &evt);
+        if (im->gamepad_touch) {
+            LOGI("Gamepad disconnected");
+            sc_screen_refresh_gamepad_pointer(im->screen);
+        }
     } else {
         // Nothing to do
         return;
@@ -1103,6 +1187,15 @@ sc_input_manager_process_gamepad_axis(struct sc_input_manager *im,
 static void
 sc_input_manager_process_gamepad_button(struct sc_input_manager *im,
                                        const SDL_GamepadButtonEvent *event) {
+    if (im->gamepad_touch && event->button == SDL_GAMEPAD_BUTTON_TOUCHPAD) {
+        if (sc_input_manager_accept_gamepad_touch(im)) {
+            sc_gamepad_touch_process_touchpad_button(im->gamepad_touch,
+                                                     event->which, event->down);
+            sc_screen_refresh_gamepad_pointer(im->screen);
+        }
+        return;
+    }
+
     if (im->camera || !im->gp || im->screen->paused || im->disconnected) {
         return;
     }
@@ -1198,6 +1291,16 @@ sc_input_manager_handle_event(struct sc_input_manager *im,
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         case SDL_EVENT_GAMEPAD_BUTTON_UP:
             sc_input_manager_process_gamepad_button(im, &event->gbutton);
+            break;
+        case SDL_EVENT_GAMEPAD_TOUCHPAD_DOWN:
+        case SDL_EVENT_GAMEPAD_TOUCHPAD_MOTION:
+        case SDL_EVENT_GAMEPAD_TOUCHPAD_UP:
+            sc_input_manager_process_gamepad_touchpad(im, &event->gtouchpad);
+            break;
+        case SDL_EVENT_GAMEPAD_SENSOR_UPDATE:
+            if (im->gamepad_touch) {
+                sc_gamepad_touch_process_report(im->gamepad_touch);
+            }
             break;
         case SDL_EVENT_DROP_FILE:
             sc_input_manager_process_file(im, &event->drop);

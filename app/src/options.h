@@ -201,6 +201,7 @@ enum sc_gamepad_input_mode {
     SC_GAMEPAD_INPUT_MODE_UHID_OR_AOA, // normal vs otg mode
     SC_GAMEPAD_INPUT_MODE_UHID,
     SC_GAMEPAD_INPUT_MODE_AOA,
+    SC_GAMEPAD_INPUT_MODE_TOUCH,
 };
 
 enum sc_mouse_binding {
@@ -288,6 +289,7 @@ struct scrcpy_options {
     enum sc_keyboard_input_mode keyboard_input_mode;
     enum sc_mouse_input_mode mouse_input_mode;
     enum sc_gamepad_input_mode gamepad_input_mode;
+    float gamepad_pointer_speed; // for SC_GAMEPAD_INPUT_MODE_TOUCH
     struct sc_mouse_bindings mouse_bindings;
     enum sc_camera_facing camera_facing;
     struct sc_port_range port_range;

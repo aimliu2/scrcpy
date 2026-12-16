@@ -276,6 +276,42 @@ sc_screen_update_content_rect(struct sc_screen *screen) {
                          &screen->rect);
 }
 
+static void
+sc_screen_render_gamepad_pointer(struct sc_screen *screen) {
+    screen->gamepad_pointer_drawn = false;
+
+    struct sc_gamepad_touch *gt = screen->im.gamepad_touch;
+    struct sc_gamepad_touch_pointer pointer;
+    if (!gt || screen->is_icon_active
+            || !sc_gamepad_touch_get_pointer(gt, &pointer)) {
+        return;
+    }
+
+    float scale = sc_sdl_get_window_pixel_density(screen->window);
+    float x = screen->rect.x + pointer.x * screen->rect.w;
+    float y = screen->rect.y + pointer.y * screen->rect.h;
+
+    // A bright cross with a dark border, visible on any background
+    for (int border = 2; border >= 0; border -= 2) {
+        float l = (16 + border) * scale; // half length
+        float t = (2 + border) * scale; // half thickness
+        SDL_FRect rects[] = {
+            {x - l, y - t, 2 * l, 2 * t},
+            {x - t, y - l, 2 * t, 2 * l},
+        };
+        if (border) {
+            SDL_SetRenderDrawColor(screen->renderer, 0, 0, 0, 255);
+        } else if (pointer.pressed) {
+            SDL_SetRenderDrawColor(screen->renderer, 255, 230, 0, 255);
+        } else {
+            SDL_SetRenderDrawColor(screen->renderer, 255, 0, 200, 255);
+        }
+        SDL_RenderFillRects(screen->renderer, rects, 2);
+    }
+
+    screen->gamepad_pointer_drawn = true;
+}
+
 // render the texture to the renderer
 //
 // Set the update_content_rect flag if the window or content size may have
@@ -350,8 +386,62 @@ sc_screen_render(struct sc_screen *screen, bool update_content_rect) {
         LOGE("Could not render texture: %s", SDL_GetError());
     }
 
+    sc_screen_render_gamepad_pointer(screen);
+
 end:
     sc_sdl_render_present(renderer);
+    screen->last_render = sc_tick_now();
+}
+
+// Executed from a timer thread
+static Uint32 SDLCALL
+sc_screen_on_gamepad_pointer_timer(void *userdata, SDL_TimerID id,
+                                   Uint32 interval) {
+    (void) userdata;
+    (void) id;
+    (void) interval;
+    bool ok = sc_push_event(SC_EVENT_REFRESH_GAMEPAD_POINTER);
+    (void) ok; // ignore failure
+    return 0; // rescheduled by the main thread if necessary
+}
+
+void
+sc_screen_refresh_gamepad_pointer(struct sc_screen *screen) {
+    if (screen->gamepad_pointer_timer) {
+        // Already scheduled. Do not render on every gamepad event, it could
+        // exceed the display refresh rate and block the event loop.
+        return;
+    }
+
+    screen->gamepad_pointer_timer =
+        SDL_AddTimer(16, sc_screen_on_gamepad_pointer_timer, NULL);
+    if (!screen->gamepad_pointer_timer) {
+        LOGW("Could not schedule gamepad pointer refresh: %s", SDL_GetError());
+    }
+}
+
+static void
+sc_screen_on_refresh_gamepad_pointer(struct sc_screen *screen) {
+    screen->gamepad_pointer_timer = 0;
+
+    struct sc_gamepad_touch *gt = screen->im.gamepad_touch;
+    if (!gt || !screen->window_shown || screen->disconnected) {
+        return;
+    }
+
+    sc_gamepad_touch_check_silence(gt);
+
+    struct sc_gamepad_touch_pointer pointer;
+    bool visible = sc_gamepad_touch_get_pointer(gt, &pointer);
+    // Video frames already draw the pointer, only fill the gaps
+    bool recent = sc_tick_now() - screen->last_render < SC_TICK_FROM_MS(12);
+    if ((visible && !recent) || (!visible && screen->gamepad_pointer_drawn)) {
+        sc_screen_render(screen, false);
+    }
+
+    if (visible) {
+        sc_screen_refresh_gamepad_pointer(screen);
+    }
 }
 
 static void
@@ -539,6 +629,9 @@ sc_screen_init(struct sc_screen *screen,
     screen->orientation = SC_ORIENTATION_0;
     screen->disconnected = false;
     screen->disconnect_started = false;
+    screen->gamepad_pointer_timer = 0;
+    screen->gamepad_pointer_drawn = false;
+    screen->last_render = 0;
 
     screen->video = params->video;
     screen->camera = params->camera;
@@ -721,6 +814,7 @@ sc_screen_init(struct sc_screen *screen,
         .kp = params->kp,
         .mp = params->mp,
         .gp = params->gp,
+        .gamepad_touch = params->gamepad_touch,
         .camera = params->camera,
         .mouse_bindings = params->mouse_bindings,
         .legacy_paste = params->legacy_paste,
@@ -867,6 +961,9 @@ sc_screen_destroy(struct sc_screen *screen) {
         SDL_RemoveEventWatch(event_watcher, screen);
     }
 #endif
+    if (screen->gamepad_pointer_timer) {
+        SDL_RemoveTimer(screen->gamepad_pointer_timer);
+    }
     if (screen->disconnect_started) {
         sc_disconnect_destroy(&screen->disconnect);
     }
@@ -1248,6 +1345,15 @@ sc_screen_handle_event(struct sc_screen *screen, const SDL_Event *event) {
             }
             return true;
         }
+        case SC_EVENT_REFRESH_GAMEPAD_POINTER:
+            sc_screen_on_refresh_gamepad_pointer(screen);
+            return true;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            if (screen->im.gamepad_touch && !screen->disconnected) {
+                sc_gamepad_touch_release(screen->im.gamepad_touch);
+            }
+            // Also let the mouse capture handle it
+            break;
         case SDL_EVENT_WINDOW_EXPOSED:
             sc_screen_render(screen, true);
             return true;
@@ -1378,8 +1484,6 @@ sc_screen_convert_window_to_frame_coords(struct sc_screen *screen,
                                          float wx, float wy) {
     assert(screen->video);
 
-    enum sc_orientation orientation = screen->orientation;
-
     float scale = sc_sdl_get_window_pixel_density(screen->window);
     wx *= scale;
     wy *= scale;
@@ -1392,6 +1496,16 @@ sc_screen_convert_window_to_frame_coords(struct sc_screen *screen,
 
     int32_t x = (wx - screen->rect.x) * w / screen->rect.w;
     int32_t y = (wy - screen->rect.y) * h / screen->rect.h;
+
+    return sc_screen_convert_content_to_frame_coords(screen, x, y);
+}
+
+struct sc_point
+sc_screen_convert_content_to_frame_coords(struct sc_screen *screen, int32_t x,
+                                          int32_t y) {
+    int32_t w = screen->content_size.width;
+    int32_t h = screen->content_size.height;
+    enum sc_orientation orientation = screen->orientation;
 
     struct sc_point result;
     switch (orientation) {

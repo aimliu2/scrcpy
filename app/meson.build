@@ -20,6 +20,7 @@ src = [
     'src/file_pusher.c',
     'src/fps_counter.c',
     'src/frame_buffer.c',
+    'src/gamepad_touch.c',
     'src/hwdec.c',
     'src/icon.c',
     'src/input_manager.c',
@@ -309,6 +310,12 @@ if get_option('buildtype') == 'debug'
         ['test_device_msg_deserialize', [
             'tests/test_device_msg_deserialize.c',
             'src/device_msg.c',
+        ]],
+        ['test_gamepad_touch', [
+            'tests/test_gamepad_touch.c',
+            'src/gamepad_touch.c',
+            'src/util/log.c',
+            'src/util/tick.c',
         ]],
         ['test_orientation', [
             'tests/test_orientation.c',

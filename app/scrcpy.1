@@ -224,13 +224,21 @@ Same as \fB\-\-gamepad=uhid\fR, or \fB\-\-keyboard=aoa\fR if \fB\-\-otg\fR is se
 .BI "\-\-gamepad " mode
 Select how to send gamepad inputs to the device.
 
-Possible values are "disabled", "uhid" and "aoa":
+Possible values are "disabled", "uhid", "aoa" and "touch":
 
  - "disabled" does not send gamepad inputs to the device.
  - "uhid" simulates physical HID gamepads using the Linux HID kernel module on the device.
  - "aoa" simulates physical HID gamepads using the AOAv2 protocol. It may only work over USB.
+ - "touch" sends touch events, for games without gamepad support: the gamepad touchpad moves a pointer, press it to touch the device.
 
 Also see \fB\-\-keyboard\fR and R\fB\-\-mouse\fR.
+
+.TP
+.BI "\-\-gamepad\-pointer\-speed " value
+Set the speed of the pointer moved by the gamepad touchpad, between 0.1 and 10 (only for \-\-gamepad=touch).
+
+Default is 1.
+
 .TP
 .B \-h, \-\-help
 Print this help.

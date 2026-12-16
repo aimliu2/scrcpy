@@ -21,6 +21,7 @@
 #include "screen.h"
 #include "sdl_hints.h"
 #include "server.h"
+#include "gamepad_touch.h"
 #include "uhid/gamepad_uhid.h"
 #include "uhid/keyboard_uhid.h"
 #include "uhid/mouse_uhid.h"
@@ -85,6 +86,7 @@ struct scrcpy {
     };
     union {
         struct sc_gamepad_uhid gamepad_uhid;
+        struct sc_gamepad_touch gamepad_touch;
 #ifdef HAVE_USB
         struct sc_gamepad_aoa gamepad_aoa;
 #endif
@@ -508,6 +510,14 @@ scrcpy(struct scrcpy_options *options) {
     }
 
     if (options->gamepad_input_mode != SC_GAMEPAD_INPUT_MODE_DISABLED) {
+        if (options->gamepad_input_mode == SC_GAMEPAD_INPUT_MODE_TOUCH) {
+            // Over Bluetooth, the touchpad of PlayStation gamepads is only
+            // reported in enhanced mode
+            if (!SDL_SetHint(SDL_HINT_JOYSTICK_ENHANCED_REPORTS, "1")) {
+                LOGW("Could not enable gamepad enhanced reports");
+            }
+        }
+
         // Detect the joysticks while the server is starting, but do not
         // initialize the gamepad subsystem yet, so that the
         // SDL_EVENT_GAMEPAD_ADDED events are not discarded by
@@ -541,6 +551,12 @@ scrcpy(struct scrcpy_options *options) {
         if (!SDL_Init(SDL_INIT_GAMEPAD)) {
             LOGE("Could not initialize SDL gamepad: %s", SDL_GetError());
             goto end;
+        }
+
+        if (options->gamepad_input_mode == SC_GAMEPAD_INPUT_MODE_TOUCH
+                && !SDL_HasGamepad()) {
+            LOGW("No gamepad connected to the computer (it may be connected "
+                 "at any time)");
         }
     }
 
@@ -627,6 +643,7 @@ scrcpy(struct scrcpy_options *options) {
     struct sc_key_processor *kp = NULL;
     struct sc_mouse_processor *mp = NULL;
     struct sc_gamepad_processor *gp = NULL;
+    struct sc_gamepad_touch *gamepad_touch = NULL;
 
     bool text_input = false;
 
@@ -774,6 +791,12 @@ aoa_complete:
         if (options->gamepad_input_mode == SC_GAMEPAD_INPUT_MODE_UHID) {
             sc_gamepad_uhid_init(&s->gamepad_uhid, &s->controller);
             gp = &s->gamepad_uhid.gamepad_processor;
+        } else if (options->gamepad_input_mode
+                == SC_GAMEPAD_INPUT_MODE_TOUCH) {
+            sc_gamepad_touch_init(&s->gamepad_touch, &s->controller, &s->screen,
+                                  options->gamepad_pointer_speed);
+            gamepad_touch = &s->gamepad_touch;
+            gp = &s->gamepad_touch.gamepad_processor;
         }
 
         struct sc_uhid_devices *uhid_devices = NULL;
@@ -803,6 +826,7 @@ aoa_complete:
             .kp = kp,
             .mp = mp,
             .gp = gp,
+            .gamepad_touch = gamepad_touch,
             .mouse_bindings = options->mouse_bindings,
             .text_input = text_input,
             .legacy_paste = options->legacy_paste,

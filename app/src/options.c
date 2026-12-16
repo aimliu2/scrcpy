@@ -61,6 +61,7 @@ const struct scrcpy_options scrcpy_options_default = {
     .record_orientation = SC_ORIENTATION_0,
     .display_ime_policy = SC_DISPLAY_IME_POLICY_UNDEFINED,
     .render_fit = SC_RENDER_FIT_AUTO,
+    .gamepad_pointer_speed = 1.f,
     .window_x = SC_WINDOW_POSITION_UNDEFINED,
     .window_y = SC_WINDOW_POSITION_UNDEFINED,
     .window_width = 0,

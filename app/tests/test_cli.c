@@ -1,6 +1,8 @@
 #include "common.h"
 
 #include <assert.h>
+#include <getopt.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "cli.h"
@@ -34,6 +36,45 @@ static void test_flag_help(void) {
     assert(ok);
     assert(args.help);
     assert(!args.version);
+}
+
+static bool parse_gamepad_args(int argc, char *argv[],
+                               struct scrcpy_cli_args *args) {
+    args->opts = scrcpy_options_default;
+    args->help = false;
+    args->version = false;
+    optind = 1; // reset getopt state
+#ifdef __APPLE__
+    optreset = 1;
+#endif
+    return scrcpy_init_from_argv(args, argc, argv);
+}
+
+static void test_gamepad_touch(void) {
+    struct scrcpy_cli_args args;
+
+    char *def[] = {"scrcpy", "--gamepad=touch"};
+    assert(parse_gamepad_args(2, def, &args));
+    assert(args.opts.gamepad_input_mode == SC_GAMEPAD_INPUT_MODE_TOUCH);
+    assert(args.opts.gamepad_pointer_speed == 1.f);
+
+    char *speed[] = {"scrcpy", "--gamepad=touch",
+                     "--gamepad-pointer-speed=1.5"};
+    assert(parse_gamepad_args(3, speed, &args));
+    assert(args.opts.gamepad_pointer_speed == 1.5f);
+
+    static const char *const invalid[] = {"0", "-1", "11", "nan", "1x", ""};
+    for (size_t i = 0; i < ARRAY_LEN(invalid); ++i) {
+        char arg[64];
+        snprintf(arg, sizeof(arg), "--gamepad-pointer-speed=%s", invalid[i]);
+        char *argv[] = {"scrcpy", "--gamepad=touch", arg};
+        assert(!parse_gamepad_args(3, argv, &args));
+    }
+
+    char *no_video[] = {"scrcpy", "--gamepad=touch", "--no-video-playback"};
+    assert(!parse_gamepad_args(3, no_video, &args));
+    char *no_control[] = {"scrcpy", "--gamepad=touch", "--no-control"};
+    assert(!parse_gamepad_args(3, no_control, &args));
 }
 
 static void test_options(void) {
@@ -190,6 +231,7 @@ int main(int argc, char *argv[]) {
 
     test_flag_version();
     test_flag_help();
+    test_gamepad_touch();
     test_options();
     test_options2();
     test_list_options();

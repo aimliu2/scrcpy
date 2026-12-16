@@ -33,6 +33,7 @@ _scrcpy() {
         --force-adb-forward
         -G
         --gamepad=
+        --gamepad-pointer-speed=
         -h --help
         --hwdec=
         --ignore-video-encoder-constraints
@@ -150,7 +151,7 @@ _scrcpy() {
             return
             ;;
         --gamepad)
-            COMPREPLY=($(compgen -W 'disabled uhid aoa' -- "$cur"))
+            COMPREPLY=($(compgen -W 'disabled uhid aoa touch' -- "$cur"))
             return
             ;;
         --capture-orientation)
