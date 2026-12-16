@@ -1,10 +1,22 @@
+# The project used C and Java, so ignore the build output directories
+# the two halves talk through ADB
+
 build/
 /dist/
 /build-*/
 /build_*/
 /release-*/
 .idea/
+.tmp
 .gradle/
 /x/
 local.properties
 /scrcpy-server
+.DS_store
+
+# Tool assisted
+.claude
+.codex
+CLAUDE.md
+AGENTS.md
+respond_format.md
