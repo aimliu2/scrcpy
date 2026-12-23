@@ -11,7 +11,7 @@ afterwards. Skill Fan still needs testing in a real game. To map them, see
 |---|---|---|
 | **Tap spot** | Any button | Touches one point for as long as the button is held, so it covers both tap and hold |
 | **Left stick** | Left stick | Moves the character: small push walks, big push runs |
-| **Camera** | Right stick | Turns the view with repeated swipes |
+| **Camera/pan** | Right stick | Turns the view, or pans a map, with repeated swipes |
 | **Skill Fan** (release to cancel) | Any button, with the right stick | Hold to open the skill areas, aim with the stick, release to use one. Release at the center to cancel |
 | **Trackpad pointer** | Trackpad | Slide to move a pointer, press to tap, press and slide to drag |
 
@@ -35,7 +35,7 @@ covers anything without a mapped button, such as menus, scrolling and pop-ups.
 | 1 | Tap spot | **V1** |
 | 2 | Repeated tap | Later |
 | 3 | D-pad | **V1:** left stick |
-| 4 | Aim, pan & shoot | **V1:** camera, plus a tap spot for firing |
+| 4 | Aim, pan & shoot | **V1:** Camera/pan, plus a tap spot for firing |
 | 5 | Free look | Later |
 | 6 | Script | Skip: no macros |
 | 7 | Swipe | Later |

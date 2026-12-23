@@ -20,7 +20,7 @@ static const struct {
     const char *label;
 } categories[] = {
     {SC_GAMEPAD_CONTROL_TYPE_STICK, "1 Move"},
-    {SC_GAMEPAD_CONTROL_TYPE_CAMERA, "2 Camera"},
+    {SC_GAMEPAD_CONTROL_TYPE_CAMERA, "2 Camera/pan"},
     {SC_GAMEPAD_CONTROL_TYPE_TAP, "3 Tap/hold"},
     {SC_GAMEPAD_CONTROL_TYPE_SKILL_FAN, "4 Skill Fan"},
 };

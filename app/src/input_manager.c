@@ -8,6 +8,7 @@
 #include "android/input.h"
 #include "android/keycodes.h"
 #include "events.h"
+#include "gamepad_snapshot.h"
 #include "input_events.h"
 #include "screen.h"
 #include "shortcut_mod.h"
@@ -517,9 +518,11 @@ sc_input_manager_process_gamepad_menu(struct sc_input_manager *im,
         case SC_GAMEPAD_MENU_ACTION_TOGGLE_MARKERS:
             gt->markers_visible = !gt->markers_visible;
             break;
-        case SC_GAMEPAD_MENU_ACTION_TOGGLE_PAUSE:
-            sc_screen_set_paused(im->screen, !im->screen->paused);
+#ifdef __APPLE__
+        case SC_GAMEPAD_MENU_ACTION_TAKE_SNAPSHOT:
+            sc_gamepad_snapshot_take(im->screen);
             break;
+#endif
         default: {
             int slot = 1 + action - SC_GAMEPAD_MENU_ACTION_SELECT_PROFILE_1;
             assert(slot >= 1 && slot <= SC_GAMEPAD_PROFILE_SLOTS);
@@ -631,6 +634,15 @@ sc_input_manager_process_key(struct sc_input_manager *im,
         enum sc_action action = down ? SC_ACTION_DOWN : SC_ACTION_UP;
         switch (sdl_keycode) {
             case SDLK_Z:
+#ifdef __APPLE__
+                if (im->gamepad_touch) {
+                    if (!shift && down && !repeat) {
+                        sc_input_manager_process_gamepad_menu(im,
+                                        SC_GAMEPAD_MENU_ACTION_TAKE_SNAPSHOT);
+                    }
+                    return;
+                }
+#endif
                 if (video && down && !repeat) {
                     sc_screen_set_paused(im->screen, !shift);
                 }

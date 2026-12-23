@@ -105,7 +105,10 @@ else
     if host_machine.system() == 'darwin'
         feature_test_macros += '-D_DARWIN_C_SOURCE'
         add_languages('objc')
-        src += [ 'src/gamepad_menu.m' ]
+        src += [
+            'src/gamepad_menu.m',
+            'src/gamepad_snapshot.m',
+        ]
     endif
 endif
 

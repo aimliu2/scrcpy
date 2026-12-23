@@ -22,6 +22,7 @@
 #include "sdl_hints.h"
 #include "server.h"
 #include "gamepad_menu.h"
+#include "gamepad_snapshot.h"
 #include "gamepad_touch.h"
 #include "uhid/gamepad_uhid.h"
 #include "uhid/keyboard_uhid.h"
@@ -1196,6 +1197,7 @@ end:
         sc_screen_join(&s->screen);
 #ifdef __APPLE__
         sc_gamepad_menu_destroy();
+        sc_gamepad_snapshot_join();
 #endif
         sc_screen_destroy(&s->screen);
     }

@@ -363,6 +363,13 @@ sc_gamepad_touch_cancel_naming(struct sc_gamepad_touch *gt) {
     gt->naming.active = false;
 }
 
+void
+sc_gamepad_touch_set_notice(struct sc_gamepad_touch *gt, const char *notice) {
+    snprintf(gt->notice, sizeof(gt->notice), "%s", notice);
+    gt->notice_deadline = sc_tick_now() + SC_NOTICE_DURATION;
+    gt->redraw = true;
+}
+
 const char *
 sc_gamepad_touch_get_notice(const struct sc_gamepad_touch *gt) {
     return gt->notice_deadline ? gt->notice : NULL;

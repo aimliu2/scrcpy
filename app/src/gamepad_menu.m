@@ -44,12 +44,10 @@
                           gt->markers_visible ? "Hide Markers" : "Show Markers",
                           mod];
             return enabled && !editing;
-        case SC_GAMEPAD_MENU_ACTION_TOGGLE_PAUSE:
-            item.title = [NSString stringWithFormat:@"%s  (%s+%sZ)",
-                          screen->paused ? "Unfreeze Picture"
-                                         : "Freeze Picture",
-                          mod, screen->paused ? "Shift+" : ""];
-            return enabled;
+        case SC_GAMEPAD_MENU_ACTION_TAKE_SNAPSHOT:
+            item.title = [NSString stringWithFormat:@"Take Snapshot  (%s+Z)",
+                          mod];
+            return enabled && !screen->is_icon_active;
         case SC_GAMEPAD_MENU_ACTION_RENAME_PROFILE:
             item.title = [NSString stringWithFormat:@"Rename Profile %d...%s",
                           gt->slot, editing ? "  (N)" : ""];
@@ -91,7 +89,7 @@ sc_gamepad_menu_init(struct sc_screen *screen) {
             SC_GAMEPAD_MENU_ACTION_TOGGLE_MAPPER,
             SC_GAMEPAD_MENU_ACTION_CANCEL_MAPPER,
             SC_GAMEPAD_MENU_ACTION_TOGGLE_MARKERS,
-            SC_GAMEPAD_MENU_ACTION_TOGGLE_PAUSE,
+            SC_GAMEPAD_MENU_ACTION_TAKE_SNAPSHOT,
         };
         for (size_t i = 0; i < ARRAY_LEN(actions); ++i) {
             // The other titles are set on validation

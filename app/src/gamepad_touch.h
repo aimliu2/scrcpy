@@ -161,6 +161,10 @@ sc_gamepad_touch_finish_naming(struct sc_gamepad_touch *gt);
 void
 sc_gamepad_touch_cancel_naming(struct sc_gamepad_touch *gt);
 
+// Display a temporary message
+void
+sc_gamepad_touch_set_notice(struct sc_gamepad_touch *gt, const char *notice);
+
 // Return NULL if there is no message to display
 const char *
 sc_gamepad_touch_get_notice(const struct sc_gamepad_touch *gt);

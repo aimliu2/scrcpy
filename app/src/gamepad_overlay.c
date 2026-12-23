@@ -180,11 +180,16 @@ sc_gamepad_overlay_render(const struct sc_gamepad_touch *gt,
                      ? gt->naming.error : "Enter: rename   Esc: cancel");
         } else {
             sc_gamepad_mapper_get_hint(mapper, hint, sizeof(hint));
-            char name[41];
-            sc_gamepad_touch_get_profile_name(gt, name, sizeof(name));
-            snprintf(keys, sizeof(keys),
-                     "%d: %s   N: rename   %s+E: save   Esc: discard",
-                     gt->slot, name, gt->shortcut_mod_name);
+            if (notice) {
+                // Keep the hint, it explains the next step
+                snprintf(keys, sizeof(keys), "%s", notice);
+            } else {
+                char name[41];
+                sc_gamepad_touch_get_profile_name(gt, name, sizeof(name));
+                snprintf(keys, sizeof(keys),
+                         "%d: %s   N: rename   %s+E: save   Esc: discard",
+                         gt->slot, name, gt->shortcut_mod_name);
+            }
         }
         // Keep the banner away from where the user is working
         bool bottom = mapper->has_cursor && mapper->cursor_y < 0.5f;

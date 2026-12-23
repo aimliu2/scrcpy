@@ -1253,6 +1253,11 @@ static const struct sc_shortcut shortcuts[] = {
         .text = "Select a gamepad profile (for --gamepad=touch only)",
     },
     {
+        .shortcuts = { "MOD+z" },
+        .text = "Save a snapshot in the macOS screenshot folder, instead of "
+                "pausing the display (for --gamepad=touch on macOS only)",
+    },
+    {
         .shortcuts = { "Ctrl+click-and-move" },
         .text = "Pinch-to-zoom and rotate from the center of the screen",
     },

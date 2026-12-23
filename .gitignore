@@ -10,6 +10,8 @@ build/
 .tmp
 .gradle/
 /x/
+/release/
+/gamepad-profiles/
 local.properties
 /scrcpy-server
 .DS_store
