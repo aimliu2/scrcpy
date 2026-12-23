@@ -245,7 +245,13 @@ struct sc_point
 sc_screen_convert_content_to_frame_coords(struct sc_screen *screen, int32_t x,
                                           int32_t y);
 
-// keep the gamepad pointer up-to-date until it is hidden
+// convert window coordinates to a position relative to the displayed content, in
+// the range [0; 1] (or outside if it is not inside the content)
+void
+sc_screen_convert_window_to_content_ratio(struct sc_screen *screen, float wx,
+                                          float wy, float *x, float *y);
+
+// keep the gamepad pointer, sticks and markers up-to-date as long as necessary
 void
 sc_screen_refresh_gamepad_pointer(struct sc_screen *screen);
 

@@ -1,7 +1,9 @@
 # Smart gamepad: control types
 
 Which controls the PS4 controller gets in version 1, using BlueStacks' list as a
-reference. **Nothing here is built yet.**
+reference. All four version 1 controls are built, and Skill Fan was added
+afterwards. Skill Fan still needs testing in a real game. To map them, see
+[smart-gamepad-mapper.md](smart-gamepad-mapper.md).
 
 ## Version 1
 
@@ -10,6 +12,7 @@ reference. **Nothing here is built yet.**
 | **Tap spot** | Any button | Touches one point for as long as the button is held, so it covers both tap and hold |
 | **Left stick** | Left stick | Moves the character: small push walks, big push runs |
 | **Camera** | Right stick | Turns the view with repeated swipes |
+| **Skill Fan** (release to cancel) | Any button, with the right stick | Hold to open the skill areas, aim with the stick, release to use one. Release at the center to cancel |
 | **Trackpad pointer** | Trackpad | Slide to move a pointer, press to tap, press and slide to drag |
 
 Each control uses its own finger, so they can be used together. The trackpad
@@ -21,7 +24,6 @@ covers anything without a mapped button, such as menus, scrolling and pop-ups.
 |---|---|
 | Smart find (tap an icon wherever it moves) | The trackpad can reach those icons |
 | Swipe in one direction | The game doesn't need it |
-| Skill pad (hold, aim, release) | Skills only need a tap or hold |
 | Repeated tap | Not needed yet |
 | Zoom (two-finger pinch) | Not needed yet |
 | Free look | Not needed yet |
@@ -40,7 +42,7 @@ covers anything without a mapped button, such as menus, scrolling and pop-ups.
 | 8 | Zoom | Later |
 | 9 | Tilt | Skip: not a touch |
 | 10 | MOBA D-pad | Skip: the left stick covers it |
-| 11 | MOBA skill pad | Later |
+| 11 | MOBA skill pad | **Built:** Skill Fan |
 | 12 | Rotate (steering wheel) | Skip: for racing games |
 | 13 | Edge scroll | Skip: made for a mouse |
 | 14 | Scroll | Covered by the trackpad |

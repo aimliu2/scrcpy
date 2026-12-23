@@ -229,7 +229,7 @@ Possible values are "disabled", "uhid", "aoa" and "touch":
  - "disabled" does not send gamepad inputs to the device.
  - "uhid" simulates physical HID gamepads using the Linux HID kernel module on the device.
  - "aoa" simulates physical HID gamepads using the AOAv2 protocol. It may only work over USB.
- - "touch" sends touch events, for games without gamepad support: the gamepad touchpad moves a pointer, press it to touch the device.
+ - "touch" sends touch events, for games without gamepad support: the gamepad touchpad moves a pointer, press it to touch the device, and the buttons and sticks touch the positions defined by \fB\-\-gamepad\-profile\fR.
 
 Also see \fB\-\-keyboard\fR and R\fB\-\-mouse\fR.
 
@@ -237,7 +237,15 @@ Also see \fB\-\-keyboard\fR and R\fB\-\-mouse\fR.
 .BI "\-\-gamepad\-pointer\-speed " value
 Set the speed of the pointer moved by the gamepad touchpad, between 0.1 and 10 (only for \-\-gamepad=touch).
 
-Default is 1.
+Default is 1.5.
+
+.TP
+.BI "\-\-gamepad\-profile " file.json
+Set the file defining the positions touched by the gamepad buttons and sticks, in place of the profile 1 (only for \-\-gamepad=touch).
+
+Press MOD+e (mapper mode) to edit them. The file is created if it does not exist.
+
+By default, the profiles 1 to 4 are stored in gamepad\-profiles/ in the current directory.
 
 .TP
 .B \-h, \-\-help
@@ -884,6 +892,18 @@ Open keyboard settings on the device (for HID keyboard only)
 .TP
 .B MOD+i
 Enable/disable FPS counter (print frames/second in logs)
+
+.TP
+.B MOD+e
+Open the gamepad mapper mode, or save and return to the game (for \-\-gamepad=touch only)
+
+.TP
+.B MOD+Shift+e
+Show/hide the gamepad markers (for \-\-gamepad=touch only)
+
+.TP
+.B MOD+1, MOD+2, MOD+3, MOD+4
+Select a gamepad profile (for \-\-gamepad=touch only)
 
 .TP
 .B Ctrl+click-and-move

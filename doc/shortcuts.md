@@ -54,6 +54,9 @@ _<kbd>[Super]</kbd> is typically the <kbd>Windows</kbd> or <kbd>Cmd</kbd> key._
  | Inject computer clipboard text              | <kbd>MOD</kbd>+<kbd>Shift</kbd>+<kbd>v</kbd>
  | Open keyboard settings (HID keyboard only)  | <kbd>MOD</kbd>+<kbd>k</kbd>
  | Enable/disable FPS counter (on stdout)      | <kbd>MOD</kbd>+<kbd>i</kbd>
+ | Gamepad mapper mode (`--gamepad=touch`)     | <kbd>MOD</kbd>+<kbd>e</kbd>
+ | Show/hide gamepad markers                   | <kbd>MOD</kbd>+<kbd>Shift</kbd>+<kbd>e</kbd>
+ | Select a gamepad profile                    | <kbd>MOD</kbd>+<kbd>1</kbd> to <kbd>4</kbd>
  | Pinch-to-zoom/rotate                        | <kbd>Ctrl</kbd>+_click-and-move_
  | Tilt vertically (slide with 2 fingers)      | <kbd>Shift</kbd>+_click-and-move_
  | Tilt horizontally (slide with 2 fingers)    | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+_click-and-move_

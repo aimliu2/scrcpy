@@ -5,6 +5,8 @@
 #include <SDL3/SDL.h>
 
 #include "events.h"
+#include "gamepad_menu.h"
+#include "gamepad_overlay.h"
 #include "icon.h"
 #include "options.h"
 #include "util/log.h"
@@ -386,6 +388,13 @@ sc_screen_render(struct sc_screen *screen, bool update_content_rect) {
         LOGE("Could not render texture: %s", SDL_GetError());
     }
 
+    if (screen->im.gamepad_touch && !screen->is_icon_active) {
+        sc_gamepad_overlay_render(screen->im.gamepad_touch, renderer,
+                                  &screen->rect, screen->content_size,
+                                  sc_sdl_get_window_pixel_density(
+                                      screen->window));
+        screen->im.gamepad_touch->redraw = false;
+    }
     sc_screen_render_gamepad_pointer(screen);
 
 end:
@@ -414,7 +423,7 @@ sc_screen_refresh_gamepad_pointer(struct sc_screen *screen) {
     }
 
     screen->gamepad_pointer_timer =
-        SDL_AddTimer(16, sc_screen_on_gamepad_pointer_timer, NULL);
+        SDL_AddTimer(8, sc_screen_on_gamepad_pointer_timer, NULL);
     if (!screen->gamepad_pointer_timer) {
         LOGW("Could not schedule gamepad pointer refresh: %s", SDL_GetError());
     }
@@ -429,17 +438,19 @@ sc_screen_on_refresh_gamepad_pointer(struct sc_screen *screen) {
         return;
     }
 
-    sc_gamepad_touch_check_silence(gt);
+    sc_gamepad_touch_tick(gt);
 
     struct sc_gamepad_touch_pointer pointer;
-    bool visible = sc_gamepad_touch_get_pointer(gt, &pointer);
+    bool visible = sc_gamepad_touch_get_pointer(gt, &pointer)
+                || gt->mapper.active;
     // Video frames already draw the pointer, only fill the gaps
     bool recent = sc_tick_now() - screen->last_render < SC_TICK_FROM_MS(12);
-    if ((visible && !recent) || (!visible && screen->gamepad_pointer_drawn)) {
+    if ((visible && !recent) || (!visible && screen->gamepad_pointer_drawn)
+            || gt->redraw) {
         sc_screen_render(screen, false);
     }
 
-    if (visible) {
+    if (visible || sc_gamepad_touch_needs_tick(gt)) {
         sc_screen_refresh_gamepad_pointer(screen);
     }
 }
@@ -1348,6 +1359,10 @@ sc_screen_handle_event(struct sc_screen *screen, const SDL_Event *event) {
         case SC_EVENT_REFRESH_GAMEPAD_POINTER:
             sc_screen_on_refresh_gamepad_pointer(screen);
             return true;
+        case SC_EVENT_GAMEPAD_MENU:
+            sc_input_manager_process_gamepad_menu(&screen->im,
+                                                  (intptr_t) event->user.data1);
+            return true;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             if (screen->im.gamepad_touch && !screen->disconnected) {
                 sc_gamepad_touch_release(screen->im.gamepad_touch);
@@ -1477,6 +1492,16 @@ sc_screen_content_contains(struct sc_screen *screen, float x, float y) {
 
     SDL_FRect *r = &screen->rect;
     return x >= r->x && x < r->x + r->w && y >= r->y && y < r->y + r->h;
+}
+
+void
+sc_screen_convert_window_to_content_ratio(struct sc_screen *screen, float wx,
+                                          float wy, float *x, float *y) {
+    // screen->rect is expressed in physical pixels
+    float scale = sc_sdl_get_window_pixel_density(screen->window);
+    assert(screen->rect.w && screen->rect.h);
+    *x = (wx * scale - screen->rect.x) / screen->rect.w;
+    *y = (wy * scale - screen->rect.y) / screen->rect.h;
 }
 
 struct sc_point

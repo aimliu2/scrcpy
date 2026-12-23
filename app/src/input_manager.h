@@ -10,6 +10,7 @@
 
 #include "controller.h"
 #include "file_pusher.h"
+#include "gamepad_menu.h"
 #include "gamepad_touch.h"
 #include "options.h"
 #include "trait/gamepad_processor.h"
@@ -76,5 +77,9 @@ sc_input_manager_init(struct sc_input_manager *im,
 void
 sc_input_manager_handle_event(struct sc_input_manager *im,
                               const SDL_Event *event);
+
+void
+sc_input_manager_process_gamepad_menu(struct sc_input_manager *im,
+                                      int action);
 
 #endif

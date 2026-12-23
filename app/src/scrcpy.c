@@ -21,6 +21,7 @@
 #include "screen.h"
 #include "sdl_hints.h"
 #include "server.h"
+#include "gamepad_menu.h"
 #include "gamepad_touch.h"
 #include "uhid/gamepad_uhid.h"
 #include "uhid/keyboard_uhid.h"
@@ -380,6 +381,7 @@ scrcpy(struct scrcpy_options *options) {
 #endif
     bool controller_initialized = false;
     bool controller_started = false;
+    bool gamepad_touch_initialized = false;
     bool screen_initialized = false;
     bool timeout_initialized = false;
     bool timeout_started = false;
@@ -793,8 +795,13 @@ aoa_complete:
             gp = &s->gamepad_uhid.gamepad_processor;
         } else if (options->gamepad_input_mode
                 == SC_GAMEPAD_INPUT_MODE_TOUCH) {
-            sc_gamepad_touch_init(&s->gamepad_touch, &s->controller, &s->screen,
-                                  options->gamepad_pointer_speed);
+            if (!sc_gamepad_touch_init(&s->gamepad_touch, &s->controller,
+                                       &s->screen,
+                                       options->gamepad_pointer_speed,
+                                       options->gamepad_profile)) {
+                goto end;
+            }
+            gamepad_touch_initialized = true;
             gamepad_touch = &s->gamepad_touch;
             gp = &s->gamepad_touch.gamepad_processor;
         }
@@ -853,6 +860,12 @@ aoa_complete:
             goto end;
         }
         screen_initialized = true;
+
+#ifdef __APPLE__
+        if (gamepad_touch) {
+            sc_gamepad_menu_init(&s->screen);
+        }
+#endif
     }
 
     bool needs_video_decoder = options->video_playback;
@@ -1046,6 +1059,10 @@ aoa_complete:
     disconnected = ret == SCRCPY_EXIT_DISCONNECTED;
 
 end:
+    if (gamepad_touch_initialized) {
+        sc_gamepad_touch_destroy(&s->gamepad_touch);
+    }
+
     if (timeout_started) {
         sc_timeout_stop(&s->timeout);
     }
@@ -1177,6 +1194,9 @@ end:
     // destruction
     if (screen_initialized) {
         sc_screen_join(&s->screen);
+#ifdef __APPLE__
+        sc_gamepad_menu_destroy();
+#endif
         sc_screen_destroy(&s->screen);
     }
 

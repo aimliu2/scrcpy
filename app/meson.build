@@ -20,6 +20,10 @@ src = [
     'src/file_pusher.c',
     'src/fps_counter.c',
     'src/frame_buffer.c',
+    'src/gamepad_injector.c',
+    'src/gamepad_mapper.c',
+    'src/gamepad_overlay.c',
+    'src/gamepad_profile.c',
     'src/gamepad_touch.c',
     'src/hwdec.c',
     'src/icon.c',
@@ -100,6 +104,8 @@ else
     ]
     if host_machine.system() == 'darwin'
         feature_test_macros += '-D_DARWIN_C_SOURCE'
+        add_languages('objc')
+        src += [ 'src/gamepad_menu.m' ]
     endif
 endif
 
@@ -173,6 +179,10 @@ endif
 
 if usb_support
     dependencies += dependency('libusb-1.0', static: static)
+endif
+
+if host_machine.system() == 'darwin'
+    dependencies += dependency('appleframeworks', modules: 'Cocoa')
 endif
 
 if host_machine.system() == 'windows'
@@ -313,9 +323,20 @@ if get_option('buildtype') == 'debug'
         ]],
         ['test_gamepad_touch', [
             'tests/test_gamepad_touch.c',
+            'src/gamepad_injector.c',
+            'src/gamepad_mapper.c',
+            'src/gamepad_profile.c',
             'src/gamepad_touch.c',
             'src/util/log.c',
+            'src/util/strbuf.c',
             'src/util/tick.c',
+        ]],
+        ['test_gamepad_profile', [
+            'tests/test_gamepad_profile.c',
+            'src/gamepad_mapper.c',
+            'src/gamepad_profile.c',
+            'src/util/log.c',
+            'src/util/strbuf.c',
         ]],
         ['test_orientation', [
             'tests/test_orientation.c',

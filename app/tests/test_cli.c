@@ -56,12 +56,12 @@ static void test_gamepad_touch(void) {
     char *def[] = {"scrcpy", "--gamepad=touch"};
     assert(parse_gamepad_args(2, def, &args));
     assert(args.opts.gamepad_input_mode == SC_GAMEPAD_INPUT_MODE_TOUCH);
-    assert(args.opts.gamepad_pointer_speed == 1.f);
+    assert(args.opts.gamepad_pointer_speed == 1.5f);
 
     char *speed[] = {"scrcpy", "--gamepad=touch",
-                     "--gamepad-pointer-speed=1.5"};
+                     "--gamepad-pointer-speed=2.5"};
     assert(parse_gamepad_args(3, speed, &args));
-    assert(args.opts.gamepad_pointer_speed == 1.5f);
+    assert(args.opts.gamepad_pointer_speed == 2.5f);
 
     static const char *const invalid[] = {"0", "-1", "11", "nan", "1x", ""};
     for (size_t i = 0; i < ARRAY_LEN(invalid); ++i) {
@@ -70,6 +70,13 @@ static void test_gamepad_touch(void) {
         char *argv[] = {"scrcpy", "--gamepad=touch", arg};
         assert(!parse_gamepad_args(3, argv, &args));
     }
+
+    char *profile[] = {"scrcpy", "--gamepad=touch",
+                       "--gamepad-profile=game.json"};
+    assert(parse_gamepad_args(3, profile, &args));
+    assert(!strcmp(args.opts.gamepad_profile, "game.json"));
+    char *profile_only[] = {"scrcpy", "--gamepad-profile=game.json"};
+    assert(!parse_gamepad_args(2, profile_only, &args));
 
     char *no_video[] = {"scrcpy", "--gamepad=touch", "--no-video-playback"};
     assert(!parse_gamepad_args(3, no_video, &args));

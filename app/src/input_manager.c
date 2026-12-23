@@ -14,6 +14,43 @@
 #include "util/log.h"
 #include "util/sdl.h"
 
+// Name of the first shortcut modifier, for display
+static const char *
+get_shortcut_mod_name(uint8_t shortcut_mods) {
+    if (shortcut_mods & SC_SHORTCUT_MOD_LALT) {
+#ifdef __APPLE__
+        return "Left Option";
+#else
+        return "Left Alt";
+#endif
+    }
+    if (shortcut_mods & SC_SHORTCUT_MOD_LSUPER) {
+#ifdef __APPLE__
+        return "Left Command";
+#else
+        return "Left Super";
+#endif
+    }
+    if (shortcut_mods & SC_SHORTCUT_MOD_LCTRL) {
+        return "Left Ctrl";
+    }
+    if (shortcut_mods & SC_SHORTCUT_MOD_RALT) {
+#ifdef __APPLE__
+        return "Right Option";
+#else
+        return "Right Alt";
+#endif
+    }
+    if (shortcut_mods & SC_SHORTCUT_MOD_RSUPER) {
+#ifdef __APPLE__
+        return "Right Command";
+#else
+        return "Right Super";
+#endif
+    }
+    return "Right Ctrl";
+}
+
 void
 sc_input_manager_init(struct sc_input_manager *im,
                       const struct sc_input_manager_params *params) {
@@ -37,6 +74,11 @@ sc_input_manager_init(struct sc_input_manager *im,
     im->clipboard_autosync = params->clipboard_autosync;
 
     im->sdl_shortcut_mods = sc_shortcut_mods_to_sdl(params->shortcut_mods);
+
+    if (im->gamepad_touch) {
+        im->gamepad_touch->shortcut_mod_name =
+            get_shortcut_mod_name(params->shortcut_mods);
+    }
 
     im->vfinger_down = false;
     im->vfinger_invert_x = false;
@@ -351,9 +393,22 @@ apply_orientation_transform(struct sc_input_manager *im,
     sc_screen_set_orientation(screen, new_orientation);
 }
 
+static inline bool
+sc_input_manager_is_mapping(const struct sc_input_manager *im) {
+    return im->gamepad_touch && im->gamepad_touch->mapper.active
+        && !im->disconnected;
+}
+
 static void
 sc_input_manager_process_text_input(struct sc_input_manager *im,
                                     const SDL_TextInputEvent *event) {
+    if (sc_input_manager_is_mapping(im)) {
+        if (im->gamepad_touch->naming.active) {
+            sc_gamepad_touch_naming_append(im->gamepad_touch, event->text);
+        }
+        return;
+    }
+
     if (im->camera || !im->kp || im->screen->paused || im->disconnected) {
         return;
     }
@@ -410,6 +465,116 @@ inverse_point(struct sc_point point, struct sc_size size,
         point.y = size.height - point.y;
     }
     return point;
+}
+
+void
+sc_input_manager_process_gamepad_menu(struct sc_input_manager *im,
+                                      int action) {
+    struct sc_gamepad_touch *gt = im->gamepad_touch;
+    if (!gt || im->disconnected || !im->screen->window_shown) {
+        return;
+    }
+
+    bool leave_mapper = action == SC_GAMEPAD_MENU_ACTION_TOGGLE_MAPPER
+                      || action >= SC_GAMEPAD_MENU_ACTION_SELECT_PROFILE_1;
+    if (gt->naming.active && leave_mapper
+            && !sc_gamepad_touch_finish_naming(gt)) {
+        // The error is displayed
+        gt->redraw = true;
+        return;
+    }
+
+    switch (action) {
+        case SC_GAMEPAD_MENU_ACTION_RENAME_PROFILE:
+            if (!gt->mapper.active) {
+                sc_input_manager_process_gamepad_menu(im,
+                                        SC_GAMEPAD_MENU_ACTION_TOGGLE_MAPPER);
+            }
+            if (gt->mapper.active && !gt->naming.active) {
+                // The text input may be disabled by the keyboard mode
+                if (!SDL_TextInputActive(im->screen->window)) {
+                    SDL_StartTextInput(im->screen->window);
+                }
+                sc_gamepad_touch_start_naming(gt);
+            }
+            break;
+        case SC_GAMEPAD_MENU_ACTION_TOGGLE_MAPPER:
+            if (gt->mapper.active) {
+                sc_gamepad_mapper_finish(&gt->mapper);
+            } else if (im->mp && im->mp->relative_mode) {
+                LOGW("The gamepad mapper mode is not available if the mouse is "
+                     "captured (use --mouse=sdk)");
+            } else {
+                sc_gamepad_touch_start_mapper(gt);
+            }
+            break;
+        case SC_GAMEPAD_MENU_ACTION_CANCEL_MAPPER:
+            gt->naming.active = false;
+            if (gt->mapper.active) {
+                sc_gamepad_mapper_cancel(&gt->mapper);
+            }
+            break;
+        case SC_GAMEPAD_MENU_ACTION_TOGGLE_MARKERS:
+            gt->markers_visible = !gt->markers_visible;
+            break;
+        case SC_GAMEPAD_MENU_ACTION_TOGGLE_PAUSE:
+            sc_screen_set_paused(im->screen, !im->screen->paused);
+            break;
+        default: {
+            int slot = 1 + action - SC_GAMEPAD_MENU_ACTION_SELECT_PROFILE_1;
+            assert(slot >= 1 && slot <= SC_GAMEPAD_PROFILE_SLOTS);
+            sc_gamepad_touch_select_profile(gt, slot);
+            break;
+        }
+    }
+
+    gt->redraw = true;
+    sc_screen_refresh_gamepad_pointer(im->screen);
+}
+
+// Return true if the event is consumed by the mapper
+static bool
+sc_input_manager_process_mapper_key(struct sc_input_manager *im,
+                                    SDL_Keycode keycode, bool down) {
+    struct sc_gamepad_touch *gt = im->gamepad_touch;
+    if (gt->naming.active) {
+        if (keycode == SDLK_ESCAPE && !down) {
+            sc_gamepad_touch_cancel_naming(gt);
+        } else if (down && keycode == SDLK_BACKSPACE) {
+            sc_gamepad_touch_naming_erase(gt);
+        } else if (down && (keycode == SDLK_RETURN
+                         || keycode == SDLK_KP_ENTER)) {
+            sc_gamepad_touch_finish_naming(gt);
+        }
+        return true;
+    }
+
+    if (keycode == SDLK_N && !down) {
+        // On release, to exclude the text event of this key from the name
+        sc_input_manager_process_gamepad_menu(im,
+                                        SC_GAMEPAD_MENU_ACTION_RENAME_PROFILE);
+        return true;
+    }
+
+    if (keycode == SDLK_ESCAPE) {
+        if (!down) {
+            // Leave on release, so that the device does not receive the
+            // repeated key events
+            sc_input_manager_process_gamepad_menu(im,
+                                        SC_GAMEPAD_MENU_ACTION_CANCEL_MAPPER);
+        }
+        return true;
+    }
+    if (down && keycode >= SDLK_1
+            && keycode < SDLK_1 + SC_GAMEPAD_MAPPER_CATEGORIES) {
+        sc_gamepad_mapper_select_category(&gt->mapper, keycode - SDLK_1);
+    }
+    if (down && (keycode == SDLK_BACKSPACE || keycode == SDLK_DELETE)) {
+        sc_gamepad_mapper_remove(&im->gamepad_touch->mapper,
+                                 im->screen->content_size);
+    }
+    // The keys pressed before the mapper was started must still be released
+    return down;
 }
 
 static void
@@ -537,6 +702,25 @@ sc_input_manager_process_key(struct sc_input_manager *im,
         if (disconnected) {
             // Only handle shortcuts that do not interact with the device (since
             // it is disconnected)
+            return;
+        }
+
+        if (im->gamepad_touch && sdl_keycode == SDLK_E) {
+            if (!repeat && down) {
+                sc_input_manager_process_gamepad_menu(im, shift
+                                    ? SC_GAMEPAD_MENU_ACTION_TOGGLE_MARKERS
+                                    : SC_GAMEPAD_MENU_ACTION_TOGGLE_MAPPER);
+            }
+            return;
+        }
+
+        if (im->gamepad_touch && sdl_keycode >= SDLK_1
+                && sdl_keycode < SDLK_1 + SC_GAMEPAD_PROFILE_SLOTS) {
+            if (!shift && !repeat && down) {
+                sc_input_manager_process_gamepad_menu(im,
+                                    SC_GAMEPAD_MENU_ACTION_SELECT_PROFILE_1
+                                        + (sdl_keycode - SDLK_1));
+            }
             return;
         }
 
@@ -675,6 +859,11 @@ sc_input_manager_process_key(struct sc_input_manager *im,
         return;
     }
 
+    if (sc_input_manager_is_mapping(im)
+            && sc_input_manager_process_mapper_key(im, sdl_keycode, down)) {
+        return;
+    }
+
     if (!im->kp || paused) {
         return;
     }
@@ -750,6 +939,16 @@ sc_input_manager_get_position(struct sc_input_manager *im, float x,
 static void
 sc_input_manager_process_mouse_motion(struct sc_input_manager *im,
                                       const SDL_MouseMotionEvent *event) {
+    // A click started before the mapper must still be completed
+    if (sc_input_manager_is_mapping(im) && !im->mouse_buttons_state) {
+        float x, y;
+        sc_screen_convert_window_to_content_ratio(im->screen, event->x,
+                                                  event->y, &x, &y);
+        sc_gamepad_mapper_mouse_move(&im->gamepad_touch->mapper,
+                                     im->screen->content_size, x, y);
+        return;
+    }
+
     if (im->camera || !im->mp || im->screen->paused || im->disconnected) {
         return;
     }
@@ -789,6 +988,11 @@ sc_input_manager_process_mouse_motion(struct sc_input_manager *im,
 static void
 sc_input_manager_process_touch(struct sc_input_manager *im,
                                const SDL_TouchFingerEvent *event) {
+    if (sc_input_manager_is_mapping(im)
+            && event->type != SDL_EVENT_FINGER_UP) {
+        return;
+    }
+
     if (im->camera || !im->mp || im->screen->paused || im->disconnected) {
         return;
     }
@@ -858,6 +1062,25 @@ sc_input_manager_process_mouse_button(struct sc_input_manager *im,
 
     enum sc_mouse_button button = sc_mouse_button_from_sdl(event->button);
     if (button == SC_MOUSE_BUTTON_UNKNOWN) {
+        return;
+    }
+
+    // A click started before the mapper must still be released
+    if (sc_input_manager_is_mapping(im)
+            && (down || !(im->mouse_buttons_state & button))) {
+        struct sc_gamepad_mapper *mapper = &im->gamepad_touch->mapper;
+        if (event->button == SDL_BUTTON_LEFT
+                && (!down || !im->gamepad_touch->naming.active)) {
+            if (down) {
+                float x, y;
+                sc_screen_convert_window_to_content_ratio(im->screen, event->x,
+                                                          event->y, &x, &y);
+                sc_gamepad_mapper_mouse_down(mapper, im->screen->content_size,
+                                             x, y);
+            } else {
+                sc_gamepad_mapper_mouse_up(mapper);
+            }
+        }
         return;
     }
 
@@ -1010,6 +1233,10 @@ sc_input_manager_process_mouse_button(struct sc_input_manager *im,
 static void
 sc_input_manager_process_mouse_wheel(struct sc_input_manager *im,
                                      const SDL_MouseWheelEvent *event) {
+    if (sc_input_manager_is_mapping(im)) {
+        return;
+    }
+
     if (im->camera || !im->mp || im->screen->paused || im->disconnected) {
         return;
     }
@@ -1065,6 +1292,11 @@ sc_input_manager_accept_gamepad_touch(struct sc_input_manager *im) {
 
     if (im->camera || im->disconnected || !im->screen->window_shown) {
         return false;
+    }
+
+    if (im->gamepad_touch->mapper.active) {
+        // Nothing is sent to the device, so accept the events even if paused
+        return true;
     }
 
     bool focused =
@@ -1167,7 +1399,12 @@ sc_input_manager_process_gamepad_device(struct sc_input_manager *im,
 static void
 sc_input_manager_process_gamepad_axis(struct sc_input_manager *im,
                                       const SDL_GamepadAxisEvent *event) {
-    if (im->camera || !im->gp || im->screen->paused || im->disconnected) {
+    if (im->gamepad_touch) {
+        if (!sc_input_manager_accept_gamepad_touch(im)) {
+            return;
+        }
+    } else if (im->camera || !im->gp || im->screen->paused
+            || im->disconnected) {
         return;
     }
 
@@ -1182,6 +1419,9 @@ sc_input_manager_process_gamepad_axis(struct sc_input_manager *im,
         .value = event->value,
     };
     im->gp->ops->process_gamepad_axis(im->gp, &evt);
+    if (im->gamepad_touch) {
+        sc_screen_refresh_gamepad_pointer(im->screen);
+    }
 }
 
 static void
@@ -1196,7 +1436,12 @@ sc_input_manager_process_gamepad_button(struct sc_input_manager *im,
         return;
     }
 
-    if (im->camera || !im->gp || im->screen->paused || im->disconnected) {
+    if (im->gamepad_touch) {
+        if (!sc_input_manager_accept_gamepad_touch(im)) {
+            return;
+        }
+    } else if (im->camera || !im->gp || im->screen->paused
+            || im->disconnected) {
         return;
     }
 
@@ -1211,6 +1456,9 @@ sc_input_manager_process_gamepad_button(struct sc_input_manager *im,
         .button = button,
     };
     im->gp->ops->process_gamepad_button(im->gp, &evt);
+    if (im->gamepad_touch) {
+        sc_screen_refresh_gamepad_pointer(im->screen);
+    }
 }
 
 static bool

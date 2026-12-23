@@ -290,6 +290,7 @@ struct scrcpy_options {
     enum sc_mouse_input_mode mouse_input_mode;
     enum sc_gamepad_input_mode gamepad_input_mode;
     float gamepad_pointer_speed; // for SC_GAMEPAD_INPUT_MODE_TOUCH
+    const char *gamepad_profile; // for SC_GAMEPAD_INPUT_MODE_TOUCH
     struct sc_mouse_bindings mouse_bindings;
     enum sc_camera_facing camera_facing;
     struct sc_port_range port_range;

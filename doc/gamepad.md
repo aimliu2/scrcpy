@@ -66,10 +66,10 @@ specific to this fork, and tested only with a PS4 controller on macOS.
 
 ```bash
 scrcpy --gamepad=touch
-scrcpy --gamepad=touch --gamepad-pointer-speed=1.5  # from 0.1 to 10, default 1
+scrcpy --gamepad=touch --gamepad-pointer-speed=2  # from 0.1 to 10, default 1.5
 ```
 
-For now, only the touchpad is used; the buttons and sticks do nothing:
+The touchpad works without any configuration:
 
  - slide a finger to move the pointer, without touching the device
  - press the touchpad to tap
@@ -79,6 +79,13 @@ The pointer is drawn only in the scrcpy window (it is not recorded), and hides
 after 2 seconds. The gamepad only works while the window has the focus (click
 on it if nothing happens).
 
-The touch is released if the window loses the focus, or if the gamepad
+To use the buttons and sticks, [map them](smart-gamepad-mapper.md) to positions
+on the screen. Four profiles are available, or you can choose a file:
+
+```bash
+scrcpy --gamepad=touch --gamepad-profile=mygame.json
+```
+
+Every touch is released if the window loses the focus, or if the gamepad
 disconnects or stops responding for 1 second. A warning is printed whenever the
 gamepad sends nothing for half a second.

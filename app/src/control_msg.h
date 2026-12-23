@@ -29,6 +29,10 @@
 // Used for the pointer moved by a gamepad touchpad (--gamepad=touch)
 #define SC_POINTER_ID_GAMEPAD_POINTER UINT64_C(-4)
 
+// First of a range of pointer ids (one per control), used for the buttons and
+// sticks of a gamepad (--gamepad=touch)
+#define SC_POINTER_ID_GAMEPAD_CONTROL_FIRST UINT64_C(-64)
+
 enum sc_control_msg_type {
     SC_CONTROL_MSG_TYPE_INJECT_KEYCODE,
     SC_CONTROL_MSG_TYPE_INJECT_TEXT,

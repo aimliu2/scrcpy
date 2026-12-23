@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "layouts": [
+    {
+      "name": "main",
+      "controls": {
+        "cross": { "type": "tap", "x": 0.8796, "y": 0.6362 },
+        "l1": { "type": "tap", "x": 0.7221, "y": 0.8463 },
+        "dpad_up": { "type": "tap", "x": 0.6496, "y": 0.5793 },
+        "left_stick": { "type": "stick", "x": 0.1782, "y": 0.7877, "radius": 0.1425, "dead_zone": 0.1200, "sensitivity": 1.0000 },
+        "right_stick": { "type": "camera", "x": 0.7720, "y": 0.3229, "radius": 0.1925, "dead_zone": 0.1200, "sensitivity": 1.0000 }
+      }
+    }
+  ]
+}

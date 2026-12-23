@@ -94,6 +94,7 @@ enum {
     OPT_AUDIO_DUP,
     OPT_GAMEPAD,
     OPT_GAMEPAD_POINTER_SPEED,
+    OPT_GAMEPAD_PROFILE,
     OPT_NEW_DISPLAY,
     OPT_LIST_APPS,
     OPT_START_APP,
@@ -429,7 +430,8 @@ static const struct sc_option options[] = {
                 "It may only work over USB.\n"
                 "\"touch\" sends touch events, for games without gamepad "
                 "support: the gamepad touchpad moves a pointer, press it to "
-                "touch the device.\n"
+                "touch the device, and the buttons and sticks touch the "
+                "positions defined by --gamepad-profile.\n"
                 "Also see --keyboard and --mouse.",
     },
     {
@@ -438,7 +440,19 @@ static const struct sc_option options[] = {
         .argdesc = "value",
         .text = "Set the speed of the pointer moved by the gamepad touchpad, "
                 "between 0.1 and 10 (only for --gamepad=touch).\n"
-                "Default is 1.",
+                "Default is 1.5.",
+    },
+    {
+        .longopt_id = OPT_GAMEPAD_PROFILE,
+        .longopt = "gamepad-profile",
+        .argdesc = "file.json",
+        .text = "Set the file defining the positions touched by the gamepad "
+                "buttons and sticks, in place of the profile 1 (only for "
+                "--gamepad=touch).\n"
+                "Press MOD+e (mapper mode) to edit them. The file is created if it does not "
+                "exist.\n"
+                "By default, the profiles 1 to 4 are stored in "
+                "gamepad-profiles/ in the current directory.",
     },
     {
         .shortopt = 'h',
@@ -1224,6 +1238,19 @@ static const struct sc_shortcut shortcuts[] = {
     {
         .shortcuts = { "MOD+i" },
         .text = "Enable/disable FPS counter (print frames/second in logs)",
+    },
+    {
+        .shortcuts = { "MOD+e" },
+        .text = "Open the gamepad mapper mode, or save and return to the game "
+                "(for --gamepad=touch only)",
+    },
+    {
+        .shortcuts = { "MOD+Shift+e" },
+        .text = "Show/hide the gamepad markers (for --gamepad=touch only)",
+    },
+    {
+        .shortcuts = { "MOD+1", "MOD+2", "MOD+3", "MOD+4" },
+        .text = "Select a gamepad profile (for --gamepad=touch only)",
     },
     {
         .shortcuts = { "Ctrl+click-and-move" },
@@ -2994,6 +3021,13 @@ parse_args_with_getopt(struct scrcpy_cli_args *args, int argc, char *argv[],
                     return false;
                 }
                 break;
+            case OPT_GAMEPAD_PROFILE:
+                if (!*optarg) {
+                    LOGE("The gamepad profile must not be empty");
+                    return false;
+                }
+                opts->gamepad_profile = optarg;
+                break;
             case OPT_NEW_DISPLAY:
                 opts->new_display = optarg ? optarg : "";
                 break;
@@ -3245,6 +3279,12 @@ validate_args(struct scrcpy_cli_args *args) {
                  "display");
             return false;
         }
+    }
+
+    if (opts->gamepad_profile
+            && opts->gamepad_input_mode != SC_GAMEPAD_INPUT_MODE_TOUCH) {
+        LOGE("--gamepad-profile requires --gamepad=touch");
+        return false;
     }
 
     // If mouse bindings are not explicitly set, configure default bindings
