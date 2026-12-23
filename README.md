@@ -12,6 +12,8 @@ sponsored by them, and does not endorse the game.
 
 ## Quick start
 
+**[Download the latest release](https://github.com/aimliu2/scrcpy/releases)**
+
 > Remarked : the app was developed and tested on macOS
 
 You need a Laptop(Mac with Apple Silicon), an Android phone, and a controller.
@@ -86,7 +88,7 @@ rebuild an existing folder.
 
 ## Tested on
 
-The original scrcpy also supports Windows, Linux and other Android phones, but this fork is only tested on.
+The original scrcpy also supports Windows, Linux and other Android phones, but this fork is only tested on the setup below.
 
 | | |
 |---|---|
